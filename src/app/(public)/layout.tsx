@@ -4,6 +4,7 @@ import { type ReactNode, useState, useEffect } from 'react';
 import { PublicHeader } from '@/components/layout/public-header';
 import { SDPHubHeader } from '@/components/layout/sdphub-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { SDPHubFooter } from '@/components/layout/sdphub-footer';
 import { ContactBubble } from '@/components/common/contact-bubble';
 import { useTenant } from '@/context/tenant-context';
 
@@ -41,7 +42,12 @@ export default function PublicLayout({
         <PublicHeader compactHeader={compactHeader} />
       )}
       <main className="flex-1">{children}</main>
-      <PublicFooter />
+      {/* Use SDP Hub footer for root domain, tenant footer for tenant subdomains */}
+      {isRootDomain ? (
+        <SDPHubFooter />
+      ) : (
+        <PublicFooter />
+      )}
       <ContactBubble key={compactHeader ? 'visible' : 'hidden'} show={compactHeader} />
     </div>
   );
