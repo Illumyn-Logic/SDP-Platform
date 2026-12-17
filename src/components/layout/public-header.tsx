@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+// import { useSession } from 'next-auth/react'; // Disabled for UI demo
 import { Container } from '@/components/ui/container';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { cn } from '@/lib/utils';
@@ -327,10 +327,15 @@ export function PublicHeader({ compactHeader }: { compactHeader: boolean }) {
   const [mobileCoursesOpen, setMobileCoursesOpen] = useState(false);
   const [mobileAccreditationOpen, setMobileAccreditationOpen] = useState(false);
   const pathname = usePathname();
-  const { data: session } = useSession();
   
-  const user = session?.user;
-  const isLearner = user?.role === 'LEARNER';
+  // Disabled for UI/UX demo (no auth)
+  // const { data: session } = useSession();
+  // const user = session?.user;
+  // const isLearner = user?.role === 'LEARNER';
+  
+  const session = null; // Mock for UI demo
+  const user = null;
+  const isLearner = false;
   
   function getInitials(name?: string | null) {
     if (!name) return 'U';
