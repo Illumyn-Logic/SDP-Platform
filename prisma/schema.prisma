@@ -220,15 +220,57 @@ enum AssessmentKind {
 }
 
 // ----------------------------------------------------------------------------
+// 0. MULTI-TENANT INFRASTRUCTURE
+// ----------------------------------------------------------------------------
+
+model Tenant {
+  id              String   @id @default(cuid())
+  slug            String   @unique              // e.g. "ndzalama", "acme-training"
+  name            String                        // Institution name
+  tagline         String?                       // Short descriptor
+  logoUrl         String?                       // Brand logo
+  primaryColor    String   @default("#1B3B1B")  // Deep Forest Green (default)
+  secondaryColor  String   @default("#7BC62D")  // Vibrant Leaf Green (default)
+  domain          String?  @unique              // Custom domain (optional, e.g. "ndzalama.co.za")
+  isActive        Boolean  @default(true)
+  
+  // SETA & Accreditation
+  setaAccreditationNumber String?               // e.g. "ETDP0204"
+  saqaProviderNumber      String?               // e.g. "50334"
+  qctoProviderNumber      String?
+
+  // Relations
+  qualifications        Qualification[]
+  users                 User[]
+  enrollments           Enrollment[]
+  applications          Application[]
+  cohorts               Cohort[]
+  hostEmployers         HostEmployer[]
+  posts                 Post[]
+  newsletterSubscribers NewsletterSubscriber[]
+  contactInquiries      ContactInquiry[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([slug, isActive])
+  @@index([domain])
+}
+
+// ----------------------------------------------------------------------------
 // 1. IDENTITY, AUTHENTICATION & PROFILES
 // ----------------------------------------------------------------------------
 
 model User {
   id            String       @id @default(cuid())
   
+  // Multi-Tenant Reference
+  tenantId      String
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
   // Auth Emails
-  email         String    @unique              // Personal email (e.g., gmail - used for registration)
-  orgEmail      String?   @unique              // Org email (e.g., 202600123@ndzalama.org.za)
+  email         String                        // Personal email (e.g., gmail - used for registration)
+  orgEmail      String?                       // Org email (e.g., 202600123@ndzalama.org.za)
   emailVerified DateTime?
   
   passwordHash  String?
@@ -256,7 +298,10 @@ model User {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  @@index([email, role])
+  @@unique([tenantId, email])                 // Email unique per tenant
+  @@unique([tenantId, orgEmail])              // Org email unique per tenant
+  @@index([tenantId, role])
+  @@index([email])
 }
 
 model Profile {
@@ -382,8 +427,11 @@ model Session {
 
 model Post {
   id            String        @id @default(cuid())
+  tenantId      String
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
   title         String
-  slug          String        @unique
+  slug          String
   summary       String        @db.Text
   content       String        @db.Text // Markdown or HTML
   coverImage    String?
@@ -399,18 +447,28 @@ model Post {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  @@index([slug, category, status])
+  @@unique([tenantId, slug])                  // Slug unique per tenant
+  @@index([tenantId, category, status])
 }
 
 model NewsletterSubscriber {
   id            String        @id @default(cuid())
-  email         String        @unique
+  tenantId      String
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  email         String
   isActive      Boolean       @default(true)
   subscribedAt  DateTime      @default(now())
+
+  @@unique([tenantId, email])                 // Email unique per tenant
+  @@index([tenantId, isActive])
 }
 
 model ContactInquiry {
   id            String        @id @default(cuid())
+  tenantId      String
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
   fullName      String
   email         String
   phone         String?
@@ -418,6 +476,8 @@ model ContactInquiry {
   message       String        @db.Text
   isResolved    Boolean       @default(false)
   createdAt     DateTime      @default(now())
+
+  @@index([tenantId, isResolved])
 }
 
 // ----------------------------------------------------------------------------
@@ -426,11 +486,14 @@ model ContactInquiry {
 
 model Qualification {
   id                String                 @id @default(cuid())
-  code              String                 @unique // e.g. "50334", "101321"
-  saqaId            String?                @unique
+  tenantId          String
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  code              String                 // e.g. "50334", "101321"
+  saqaId            String?
   qctoCode          String?
   title             String
-  slug              String                 @unique
+  slug              String
   framework         QualificationFramework @default(LEGACY_UNIT_STANDARD)
   accreditation     String?
   nqfLevel          Int                    @default(5)
@@ -459,7 +522,9 @@ model Qualification {
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
 
-  @@index([slug, framework])
+  @@unique([tenantId, code])                // Code unique per tenant
+  @@unique([tenantId, slug])                // Slug unique per tenant
+  @@index([tenantId, framework, isActive])
 }
 
 model CourseModule {
@@ -587,7 +652,10 @@ model CampusVenue {
 
 model Cohort {
   id                String              @id @default(cuid())
-  code              String              @unique // e.g. "ODETDP-2026-Q1-PLK"
+  tenantId          String
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  code              String              // e.g. "ODETDP-2026-Q1-PLK"
   name              String
   qualificationId   String
   qualification     Qualification       @relation(fields: [qualificationId], references: [id])
@@ -606,6 +674,9 @@ model Cohort {
 
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
+
+  @@unique([tenantId, code])                // Code unique per tenant
+  @@index([tenantId, qualificationId])
 }
 
 model CohortFacilitator {
@@ -625,9 +696,12 @@ model CohortFacilitator {
 
 model HostEmployer {
   id                String               @id @default(cuid())
+  tenantId          String
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
   companyName       String
   tradingName       String?
-  sdlNumber         String               @unique // Skills Development Levy
+  sdlNumber         String               // Skills Development Levy
   setaAffiliation   String               // e.g. "ETDP SETA", "W&RSETA", "SERVICES SETA"
   contactPersonName String
   contactEmail      String
@@ -639,11 +713,17 @@ model HostEmployer {
 
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
+
+  @@unique([tenantId, sdlNumber])         // SDL number unique per tenant
+  @@index([tenantId])
 }
 
 model Application {
   id                  String             @id @default(cuid())
-  applicationNumber   String             @unique // e.g. "NDZ-APP-2026-0042"
+  tenantId            String
+  tenant              Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  applicationNumber   String             // e.g. "NDZ-APP-2026-0042"
   applicantId         String
   applicant           User               @relation("LearnerApplications", fields: [applicantId], references: [id])
   qualificationId     String
@@ -662,11 +742,18 @@ model Application {
 
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
+
+  @@unique([tenantId, applicationNumber]) // Application number unique per tenant
+  @@index([tenantId, applicantId])
+  @@index([tenantId, status])
 }
 
 model Enrollment {
   id                  String             @id @default(cuid())
-  enrollmentNumber    String             @unique // e.g. "NDZ-LRN-2026-0089"
+  tenantId            String
+  tenant              Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  enrollmentNumber    String             // e.g. "NDZ-LRN-2026-0089"
   learnerId           String
   learner             User               @relation("LearnerEnrollments", fields: [learnerId], references: [id])
   qualificationId     String
@@ -693,7 +780,9 @@ model Enrollment {
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
-  @@index([learnerId, qualificationId])
+  @@unique([tenantId, enrollmentNumber]) // Enrollment number unique per tenant
+  @@index([tenantId, learnerId, qualificationId])
+  @@index([tenantId, status])
 }
 
 model WorkplacePlacement {

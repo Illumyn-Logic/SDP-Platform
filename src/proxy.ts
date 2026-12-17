@@ -1,21 +1,62 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
+const ROOT_DOMAIN = process.env.ROOT_DOMAIN || "sdphub.co.za";
+
 export async function proxy(request: NextRequest) {
+  const { nextUrl } = request;
+  const pathname = nextUrl.pathname;
+  const hostname = request.headers.get("host") || "";
+  
+  // ========================================================================
+  // MULTI-TENANT: Extract subdomain and set x-tenant-slug header
+  // ========================================================================
+  
+  const parts = hostname.split(".");
+  let subdomain = "";
+  
+  if (hostname.includes("localhost")) {
+    // Dev: ndzalama.localhost:3000
+    if (parts.length > 1 && parts[0] !== "localhost") {
+      subdomain = parts[0];
+    }
+  } else if (hostname.endsWith(ROOT_DOMAIN)) {
+    // Prod: ndzalama.sdphub.co.za
+    if (parts.length > 2) {
+      subdomain = parts[0];
+    }
+  } else {
+    // Custom domain: ndzalama.co.za
+    // Could be a tenant custom domain - leave subdomain empty for now
+    // The getTenant() function will handle custom domain lookup
+  }
+  
+  // Create response with tenant header
+  const response = NextResponse.next();
+  
+  if (subdomain && subdomain !== "www") {
+    response.headers.set("x-tenant-slug", subdomain);
+  }
+  
+  // ========================================================================
+  // AUTH: Get session token
+  // ========================================================================
+  
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   });
 
-  const { nextUrl } = request;
   const isLoggedIn = !!token;
   const userRole = token?.role as string | undefined;
-  const pathname = nextUrl.pathname;
 
-  // 👀 DEBUG: Watch your terminal to see the middleware intercept requests
-  console.log(`[Proxy] Path: ${pathname} | Logged In: ${isLoggedIn} | Role: ${userRole || "None"}`);
+  // 👀 DEBUG: Watch your terminal to see the proxy intercept requests
+  console.log(`[Proxy] ${pathname} | Tenant: ${subdomain || "root"} | Logged In: ${isLoggedIn} | Role: ${userRole || "None"}`);
 
+  // ========================================================================
   // 1. Legacy redirects (apply before other checks)
+  // ========================================================================
+  
   if (pathname === "/apply") {
     console.log(`♻️ [Proxy] Legacy redirect: ${pathname} → /register`);
     return NextResponse.redirect(new URL("/register", nextUrl));
@@ -34,7 +75,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/register", nextUrl));
   }
 
+  // ========================================================================
   // 2. Public routes (accessible to everyone)
+  // ========================================================================
+  
   const publicRoutes = [
     "/",
     "/courses",
@@ -51,6 +95,7 @@ export async function proxy(request: NextRequest) {
     "/privacy-policy",
     "/terms-of-use",
     "/forgot-password",
+    "/thank-you",
     "/learn",
     "/learn/courses",
     "/learn/about",
@@ -61,35 +106,55 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/auth");
 
   if (isPublicRoute) {
-    return NextResponse.next();
+    return response;
   }
 
+  // ========================================================================
   // 3. Auth pages - redirect if already logged in
+  // ========================================================================
+  
   const authPages = ["/login", "/register"];
   if (authPages.includes(pathname)) {
     if (isLoggedIn) {
       console.log(`♻️ [Proxy] Already logged in, redirecting to dashboard`);
-      return NextResponse.redirect(new URL(getDefaultRoute(userRole), nextUrl));
+      const redirectUrl = new URL(getDefaultRoute(userRole), nextUrl);
+      const redirectResponse = NextResponse.redirect(redirectUrl);
+      
+      // Preserve tenant header
+      if (subdomain && subdomain !== "www") {
+        redirectResponse.headers.set("x-tenant-slug", subdomain);
+      }
+      
+      return redirectResponse;
     }
-    return NextResponse.next();
+    return response;
   }
 
-  // 4. Redirect to single login if NOT authenticated
+  // ========================================================================
+  // 4. Redirect to login if NOT authenticated
+  // ========================================================================
+  
   if (!isLoggedIn) {
     console.log(`🔒 [Proxy] Unauthenticated, redirecting to /login`);
-    return NextResponse.redirect(new URL("/login", nextUrl));
+    const loginUrl = new URL("/login", nextUrl);
+    loginUrl.searchParams.set("callbackUrl", pathname);
+    return NextResponse.redirect(loginUrl);
   }
 
+  // ========================================================================
   // 5. ROLE-BASED ACCESS CONTROL (RBAC)
+  // ========================================================================
+  
   const roleRouteMap: Record<string, string[]> = {
     "/admin/programmes": ["SUPER_ADMIN", "ADMIN", "REGISTRAR"],
     "/admin/modules": ["SUPER_ADMIN", "ADMIN", "REGISTRAR"],
     "/admin": ["SUPER_ADMIN", "ADMIN", "REGISTRAR", "FINANCE_OFFICER"],
-    "/facilitator": ["SUPER_ADMIN", "ADMIN", "FACILITATOR"],
-    "/assessor": ["SUPER_ADMIN", "ADMIN", "ASSESSOR"],
-    "/moderator": ["SUPER_ADMIN", "ADMIN", "MODERATOR"],
-    "/mentor": ["SUPER_ADMIN", "ADMIN", "SME_MENTOR"],
-    "/employer": ["SUPER_ADMIN", "ADMIN", "HOST_EMPLOYER"],
+    "/dashboard/finance": ["SUPER_ADMIN", "ADMIN", "FINANCE_OFFICER"],
+    "/dashboard/facilitator": ["SUPER_ADMIN", "ADMIN", "FACILITATOR"],
+    "/dashboard/assessor": ["SUPER_ADMIN", "ADMIN", "ASSESSOR"],
+    "/dashboard/moderator": ["SUPER_ADMIN", "ADMIN", "MODERATOR"],
+    "/dashboard/mentor": ["SUPER_ADMIN", "ADMIN", "SME_MENTOR"],
+    "/dashboard/employer": ["SUPER_ADMIN", "ADMIN", "HOST_EMPLOYER"],
     "/learn/dashboard": ["LEARNER", "SUPER_ADMIN", "ADMIN"],
     "/learn/my-courses": ["LEARNER", "SUPER_ADMIN", "ADMIN"],
     "/learn/assessments": ["LEARNER", "SUPER_ADMIN", "ADMIN"],
@@ -106,11 +171,11 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(new URL(getDefaultRoute(userRole), nextUrl));
       }
 
-      return NextResponse.next();
+      return response;
     }
   }
 
-  return NextResponse.next();
+  return response;
 }
 
 function getDefaultRoute(role?: string): string {

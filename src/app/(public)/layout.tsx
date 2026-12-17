@@ -1,16 +1,20 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { type ReactNode, useState, useEffect } from 'react';
 import { PublicHeader } from '@/components/layout/public-header';
+import { SDPHubHeader } from '@/components/layout/sdphub-header';
 import { PublicFooter } from '@/components/layout/public-footer';
+import { SDPHubFooter } from '@/components/layout/sdphub-footer';
 import { ContactBubble } from '@/components/common/contact-bubble';
+import { useTenant } from '@/context/tenant-context';
 
 export default function PublicLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const [compactHeader, setCompactHeader] = useState(false);
+  const { isRootDomain } = useTenant();
 
   // Top bar visibility: immediate snap behavior - hide when scrollY > 0, show only at scrollY === 0
   useEffect(() => {
@@ -31,9 +35,19 @@ export default function PublicLayout({
 
   return (
     <div className="public-experience flex min-h-full flex-1 flex-col">
-      <PublicHeader compactHeader={compactHeader} />
+      {/* Use SDP Hub header for root domain, tenant header for tenant subdomains */}
+      {isRootDomain ? (
+        <SDPHubHeader compactHeader={compactHeader} />
+      ) : (
+        <PublicHeader compactHeader={compactHeader} />
+      )}
       <main className="flex-1">{children}</main>
-      <PublicFooter />
+      {/* Use SDP Hub footer for root domain, tenant footer for tenant subdomains */}
+      {isRootDomain ? (
+        <SDPHubFooter />
+      ) : (
+        <PublicFooter />
+      )}
       <ContactBubble key={compactHeader ? 'visible' : 'hidden'} show={compactHeader} />
     </div>
   );

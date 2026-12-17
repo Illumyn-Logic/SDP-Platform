@@ -1,5 +1,7 @@
-# Ndzalama Training MIS - Comprehensive Project Scan
+# Comprehensive Project Scan — Ndzalama Training Deployment
 
+**Platform:** SDP Hub  
+**Client Deployment:** Ndzalama Training  
 **Date:** October 10, 2026  
 **Scanned By:** AI Lead Full-Stack Engineer  
 **Purpose:** Complete codebase review for UI redesign & LMIS functional enhancements
@@ -29,9 +31,10 @@
 
 ### 1.1 Project Overview
 
-**Ndzalama Training MIS** is a unified platform serving as:
+**SDP Hub** is a multi-tenant platform for South African Skills Development Providers. **Ndzalama Training** is the first dedicated deployment, serving as:
 - **Public Discovery Portal:** Marketing site with dynamic course catalogue
 - **LMIS (Learner & Labour Market Information System):** Full learner lifecycle management with SETA/QCTO compliance
+- **LMS (Learning Management System):** Digital course delivery with assessment workflows
 - **LMS (Learning Management System):** Digital course delivery with assessment workflows
 
 ### 1.2 Current State
