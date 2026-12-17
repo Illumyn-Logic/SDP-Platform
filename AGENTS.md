@@ -212,15 +212,17 @@ Tenants may bring own domains (e.g., `lmis.ndzalama.co.za`):
 ## 6. Status — DONE
 
 **Multi-Tenant Infrastructure (Completed 2026-12-17):**
-- ✅ **Tenant model** in schema with branding fields (`primaryColor`, `secondaryColor`, `logoUrl`, `tagline`)
+- ✅ **Tenant model** in schema with branding fields (`primaryColor`, `secondaryColor`, `logoUrl`, `tagline`, `name`, `slug`, `domain`, SETA numbers)
 - ✅ **TenantId references** on User, Qualification, Application, Enrollment, Cohort, HostEmployer, Post, NewsletterSubscriber, ContactInquiry
 - ✅ **Subdomain extraction** middleware (`src/middleware.ts`)
 - ✅ **Tenant resolution** utility (`src/lib/tenant.ts`) with `getTenant()`, `getTenantSlug()`, `requireTenant()`, `isRootDomain()`
 - ✅ **Conditional homepage** routing (SDPHUB marketing vs tenant)
 - ✅ **SDPHUB marketing page** (`src/app/(public)/page-sdphub.tsx`)
-- ✅ **Tenant homepage** (`src/app/(public)/page-tenant.tsx` - Ndzalama template)
+- ✅ **Tenant homepage template** (`src/app/(public)/page-tenant.tsx`) — Ndzalama serves as Template 1 for database-driven rendering pattern
 - ✅ **Local dev setup** documented (`docs/SUBDOMAIN_LOCALHOST_SETUP.md`)
 - ✅ **Environment variables** (`TENANT_SLUG`, `ROOT_DOMAIN`)
+
+**Architecture Note:** Tenant sites are **dynamically populated from the database** at request time, not static templates. The Ndzalama implementation establishes the pattern that future tenants will follow — all branding, content, courses, and posts filtered by `tenantId` and rendered from database queries.
 
 **Core Platform:**
 - ✅ NextAuth v5 with dual-email login (email + orgEmail)
@@ -239,9 +241,11 @@ Tenants may bring own domains (e.g., `lmis.ndzalama.co.za`):
 **Data Layer Tenant-Awareness:**
 - ⏳ Run Prisma migration (`add_multitenant_support` - schema staged, not applied)
 - ⏳ Update seed data (create Tenant records for `ndzalama`, `example`)
-- ⏳ Update all data fetching to filter by `tenantId`
-- ⏳ Update layouts/headers to load tenant branding from DB
+- ⏳ Update all data fetching to filter by `tenantId` (courses, applications, posts, etc.)
+- ⏳ Update layouts/headers to **dynamically load tenant branding from database** at request time
 - ⏳ Scope auth flows to tenant (login → tenant-specific users only)
+
+**Key Principle:** All tenant sites are **database-driven and dynamically populated** at request time from the `tenants` table. The current `page-tenant.tsx` (Ndzalama style) serves as **Template 1** — the reference implementation that will fetch and render tenant-specific data. Future tenants will follow this same pattern, with tenant branding, courses, posts, and all content pulled from the database filtered by `tenantId`.
 
 ---
 

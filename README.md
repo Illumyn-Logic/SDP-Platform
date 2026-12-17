@@ -20,13 +20,22 @@
 - **Root domain** (`sdphub.co.za` / `localhost:3000` with no tenant): Shows SDP Hub platform marketing page
 - **Tenant subdomain** (`ndzalama.sdphub.co.za` / `ndzalama.localhost:3000`): Shows tenant-branded homepage
 
-### Tenant Branding
-Each tenant has dedicated branding configuration:
-- Slug, name, tagline
+### Database-Driven Tenant Sites
+**All tenant sites are dynamically populated from the database at request time:**
+- Branding (name, tagline, colors, logo) loaded from `tenants` table
+- Courses, applications, posts filtered by `tenantId`
+- Contact info, accreditation numbers (SETA/SAQA/QCTO) from tenant record
+- **Ndzalama serves as Template 1** — the reference implementation pattern for database-driven tenant rendering
+- Future tenants will follow the same pattern: resolve tenant → fetch data by `tenantId` → render with tenant branding
+
+### Tenant Branding Fields
+Each tenant record includes:
+- Slug (subdomain identifier)
+- Name, tagline, description
 - Logo URL, primary/secondary colors
-- Domain (optional custom domain)
+- Domain (optional custom domain like `ndzalama.co.za`)
 - SETA/SAQA/QCTO accreditation numbers
-- Contact information
+- Contact information (email, phone, address)
 
 ### Cross-Tenant Authentication
 - **Cookie scope:** `.sdphub.co.za` (prod) or `localhost` (dev) allows SSO across all tenant subdomains
@@ -157,14 +166,17 @@ npx prisma generate        # Regenerate Prisma client
 - Tenant resolution utilities (`src/lib/tenant.ts`)
 - Conditional homepage routing (`src/app/(public)/page.tsx`)
 - SDP Hub platform marketing page (`src/app/(public)/page-sdphub.tsx`)
-- Tenant homepage template (`src/app/(public)/page-tenant.tsx`)
+- Tenant homepage template (`src/app/(public)/page-tenant.tsx`) — Ndzalama as Template 1
 - Local subdomain testing setup documented
+- **Architecture:** Database-driven tenant rendering — all tenant sites dynamically populated from database at request time
 
 ### 🚧 In Progress (Data Layer Migration)
 - Database migration not yet applied (schema staged, run `npx prisma migrate dev --name add_multitenant_support`)
 - Seed data not yet updated with Tenant records
-- Data fetching not yet tenant-aware (all queries need `tenantId` filter)
-- Server components not yet using `getTenant()` / `requireTenant()`
+- Data fetching not yet tenant-aware (all queries need `where: { tenantId }` filter)
+- Server components not yet using `getTenant()` / `requireTenant()` for database queries
+- Headers/layouts not yet loading branding from database (currently hardcoded)
+- **Next step:** Make tenant sites fully dynamic by fetching tenant record and filtering all content by `tenantId`
 
 ### 📋 Roadmap
 1. **Phase 1:** Run Prisma migration, create seed tenant ("ndzalama")
@@ -312,15 +324,21 @@ sdp-platform/
 
 ## First Tenant: Ndzalama Training
 
-**Ndzalama Training** is the first tenant and reference implementation of SDP Hub.
+**Ndzalama Training** is the first tenant and serves as **Template 1** — the reference implementation for database-driven tenant site rendering.
 
 - **Tenant Slug:** `ndzalama`
 - **Production Domain:** `ndzalama.sdphub.co.za` (future: custom domain `ndzalama.co.za`)
 - **Dev Domain:** `ndzalama.localhost:3000`
 - **Accreditation:** ETDP SETA (`ETDP0204`), SAQA ODETDP (`50334`), QCTO
-- **Status:** Template homepage implemented, full branding/data migration pending
+- **Status:** Template homepage implemented; full database integration pending (branding, courses, posts to be dynamically loaded)
 
-Ndzalama serves as the reference tenant for all platform features. Any breaking platform changes require explicit Ndzalama migration path.
+**Architecture Pattern:** Ndzalama establishes the database-driven rendering pattern that all future tenants will follow:
+1. Resolve tenant from subdomain
+2. Fetch tenant record from database (`tenants` table)
+3. Query all content filtered by `tenantId` (courses, posts, applications, etc.)
+4. Render page with tenant-specific branding and content
+
+Future tenants will reuse this same pattern, with all data dynamically populated from the database rather than hardcoded.
 
 ---
 
