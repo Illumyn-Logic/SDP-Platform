@@ -1,9 +1,36 @@
 # SDP Hub
 
-**SDP Hub** (Skills Development Provider Hub) is the multi-tenant operating system for South African Skills Development Providers. It unifies LMIS (Learner & Labour Market Information System), LMS (Learning Management System), and public portal functionality into a single Next.js platform. Each tenant receives a dedicated subdomain on `sdphub.co.za` with functional routing via subdomains like `auth.`, `apply.`, `admin.`, `learn.`, and `lmis.`.
+**SDP Hub** (Skills Development Provider Hub) is a multi-tenant platform for South African Skills Development Providers. It unifies LMIS (Learner & Labour Market Information System), LMS (Learning Management System), and public portal functionality into a single Next.js codebase.
 
-**Platform Domain:** `sdphub.co.za`  
-**Campaign Domain:** `sdpgo.co.za` (marketing redirects)
+**Platform Domain:** `sdphub.co.za` (SaaS marketing)  
+**Tenant Pattern:** `{slug}.sdphub.co.za` (tenant subdomains)  
+**Current Mode:** Multi-tenant infrastructure with subdomain routing
+
+---
+
+## Multi-Tenant Architecture
+
+### Tenant Resolution
+- **Subdomain extraction:** Middleware reads `Host` header and extracts tenant slug from `{slug}.sdphub.co.za`
+- **Dev/prod support:** Works with `ndzalama.localhost:3000` (dev) and `ndzalama.sdphub.co.za` (prod)
+- **Fallback:** `TENANT_SLUG` env var for local testing without subdomain setup
+- **Root domain detection:** `isRootDomain()` utility distinguishes platform marketing from tenant sites
+
+### Homepage Routing
+- **Root domain** (`sdphub.co.za` / `localhost:3000` with no tenant): Shows SDP Hub platform marketing page
+- **Tenant subdomain** (`ndzalama.sdphub.co.za` / `ndzalama.localhost:3000`): Shows tenant-branded homepage
+
+### Tenant Branding
+Each tenant has dedicated branding configuration:
+- Slug, name, tagline
+- Logo URL, primary/secondary colors
+- Domain (optional custom domain)
+- SETA/SAQA/QCTO accreditation numbers
+- Contact information
+
+### Cross-Tenant Authentication
+- **Cookie scope:** `.sdphub.co.za` (prod) or `localhost` (dev) allows SSO across all tenant subdomains
+- **Session isolation:** User records scoped by `tenantId` with unique constraint on `(email, tenantId)`
 
 ---
 
@@ -59,20 +86,12 @@ All users enter through the same domain. Next.js Middleware inspects the session
 
 ### Environment Variables
 
-Create `.env.local` and populate the following:
+Create `.env.local` and populate:
 
 ```env
-# Deployment
-DEPLOYMENT=example                     # Deployment slug (e.g., "ndzalama", "example")
-PLATFORM_MODE=dedicated                # "dedicated" or "saas"
-
-# Platform Domain
-NEXT_PUBLIC_PLATFORM_DOMAIN=sdphub.co.za
-
-# Auth Cookie Domain
-# Dedicated mode: set to deployment root (e.g., ".ndzalama.co.za")
-# SaaS mode: leave empty (resolved at runtime to ".{slug}.sdphub.co.za")
-AUTH_COOKIE_DOMAIN=                    # e.g., ".ndzalama.co.za" for dedicated
+# Multi-Tenant Configuration
+TENANT_SLUG=                           # Empty for root domain, "ndzalama" for tenant
+ROOT_DOMAIN=sdphub.co.za              # Platform root domain
 
 # Database
 DATABASE_URL=                          # PostgreSQL / Neon connection string
@@ -80,26 +99,42 @@ DATABASE_URL_UNPOOLED=                 # Neon direct connection (optional)
 
 # Auth
 AUTH_SECRET=                           # NextAuth secret (generate: `openssl rand -base64 32`)
-NEXTAUTH_URL=http://localhost:3000     # App URL (production: https://ndzalama.co.za)
+NEXTAUTH_URL=http://localhost:3000     # App URL
 ```
 
-### Quickstart
+### Quickstart — Multi-Tenant Setup
 
+#### Option 1: Root Domain (SDP Hub Marketing)
 ```bash
-# Install dependencies
 npm install
-
-# Push database schema
-npx prisma db push
-
-# Start development server (Ndzalama deployment)
-DEPLOYMENT=ndzalama npm run dev
-
-# Or start with example deployment
-DEPLOYMENT=example npm run dev
+npx prisma db push          # Apply schema (includes Tenant model)
+npm run dev                 # TENANT_SLUG empty = root domain
 ```
+Open [http://localhost:3000](http://localhost:3000) → SDP Hub platform marketing page
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+#### Option 2: Tenant Mode via Environment Variable
+```bash
+TENANT_SLUG=ndzalama npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) → Ndzalama tenant homepage
+
+#### Option 3: Tenant Mode via Subdomain (Recommended)
+1. Add to your hosts file:
+   - **Windows:** `C:\Windows\System32\drivers\etc\hosts`
+   - **macOS/Linux:** `/etc/hosts`
+   
+   ```
+   127.0.0.1 ndzalama.localhost
+   ```
+
+2. Start dev server:
+   ```bash
+   npm run dev
+   ```
+
+3. Open [http://ndzalama.localhost:3000](http://ndzalama.localhost:3000) → Ndzalama tenant homepage
+
+See `docs/SUBDOMAIN_LOCALHOST_SETUP.md` for detailed subdomain testing guide.
 
 ### Other Commands
 
@@ -113,26 +148,56 @@ npx prisma generate        # Regenerate Prisma client
 
 ---
 
-## Deployment Model
+## Implementation Status
 
-### Dedicated Mode (Current Implementation)
+### ✅ Completed (Multi-Tenant Infrastructure)
+- Tenant model in Prisma schema with branding fields
+- TenantId foreign keys on User, Post, NewsletterSubscriber, ContactInquiry, Qualification, HostEmployer, Application, Cohort, Enrollment
+- Subdomain extraction middleware (`src/middleware.ts`)
+- Tenant resolution utilities (`src/lib/tenant.ts`)
+- Conditional homepage routing (`src/app/(public)/page.tsx`)
+- SDP Hub platform marketing page (`src/app/(public)/page-sdphub.tsx`)
+- Tenant homepage template (`src/app/(public)/page-tenant.tsx`)
+- Local subdomain testing setup documented
 
-One Vercel project per client. Configuration from `deployments/<slug>/branding.json` (when present). Cookie domain scoped to deployment root (e.g., `.ndzalama.co.za`).
+### 🚧 In Progress (Data Layer Migration)
+- Database migration not yet applied (schema staged, run `npx prisma migrate dev --name add_multitenant_support`)
+- Seed data not yet updated with Tenant records
+- Data fetching not yet tenant-aware (all queries need `tenantId` filter)
+- Server components not yet using `getTenant()` / `requireTenant()`
 
-**Example:** Ndzalama Training
-- Deployment: `deployments/ndzalama/`
-- Domains: `ndzalama.co.za` / `ndzalama.org.za`
-- Accreditation: ETDP SETA `ETDP0204`, SAQA ODETDP `50334`
-
-### SaaS Mode (Roadmap, Not Yet Built)
-
-Single Vercel project serves all tenants. Tenant resolved from `Host` header subdomain pattern `{slug}.sdphub.co.za`. Configuration from `tenants` table JSONB column. Shared Neon database with Postgres Row-Level Security (RLS). Cookie scoped to tenant subtree `.{slug}.sdphub.co.za` (NEVER platform root).
+### 📋 Roadmap
+1. **Phase 1:** Run Prisma migration, create seed tenant ("ndzalama")
+2. **Phase 2:** Make all data queries tenant-aware (add `where: { tenantId }`)
+3. **Phase 3:** Update auth flow to assign tenantId on user creation
+4. **Phase 4:** Migrate existing data (backfill tenantId for legacy records)
+5. **Phase 5:** Add tenant admin UI for branding customization
+6. **Phase 6:** Implement custom domain mapping (CNAME verification)
+7. **Phase 7:** Add tenant creation workflow for new SDP Hub clients
+8. **Phase 8:** Production deployment with wildcard DNS (`*.sdphub.co.za`)
 
 ---
 
-## DNS Configuration (AfriHost)
+## Deployment Model
 
-For wildcard subdomain support (`*.sdphub.co.za`), configure these CNAME records in AfriHost:
+### Current: Multi-Tenant with Subdomain Routing
+
+Single Next.js codebase serves all tenants. Tenant resolved from subdomain pattern `{slug}.sdphub.co.za` or `{slug}.localhost` (dev). Configuration from `tenants` table in shared PostgreSQL database. Cookie scoped to root domain for cross-subdomain SSO.
+
+**Testing:**
+- **Root domain:** `localhost:3000` (empty `TENANT_SLUG`) → SDP Hub marketing
+- **Tenant via env:** `TENANT_SLUG=ndzalama` → Ndzalama homepage
+- **Tenant via subdomain:** `ndzalama.localhost:3000` → Ndzalama homepage (requires hosts file)
+
+### Legacy: Dedicated Mode (Deprecated, Not in Use)
+
+Previously used one Vercel project per client with deployment-specific branding JSON. This mode is **deprecated** and not part of the current architecture.
+
+---
+
+## DNS Configuration (Production)
+
+For wildcard subdomain support (`*.sdphub.co.za`), configure these DNS records:
 
 | Type | Host | Value |
 |------|------|-------|
@@ -142,10 +207,11 @@ For wildcard subdomain support (`*.sdphub.co.za`), configure these CNAME records
 
 Vercel automatically issues wildcard SSL certificates. Add the following domains in Vercel project settings:
 
-- `sdphub.co.za`
+- `sdphub.co.za` (platform marketing)
 - `www.sdphub.co.za`
-- `*.sdphub.co.za`
-- `sdpgo.co.za` (campaign domain)
+- `*.sdphub.co.za` (all tenant subdomains)
+
+**Custom Tenant Domains:** Tenants can optionally configure custom domains (e.g., `ndzalama.co.za`) by adding a CNAME record pointing to their tenant subdomain, then adding the domain in Vercel settings.
 
 ---
 
@@ -170,7 +236,9 @@ sdp-platform/
 │   │   ├── globals.css                # Global styles (Tailwind entry)
 │   │   ├── (public)/                  # Public marketing site (no auth)
 │   │   │   ├── layout.tsx             # PublicHeader + PublicFooter
-│   │   │   ├── page.tsx               # Homepage at /
+│   │   │   ├── page.tsx               # Homepage router (root vs tenant)
+│   │   │   ├── page-sdphub.tsx        # SDP Hub platform marketing
+│   │   │   ├── page-tenant.tsx        # Tenant homepage template
 │   │   │   ├── about/, courses/, apply/, contact/, verify/, ...
 │   │   ├── (auth)/                    # Authentication pages
 │   │   │   ├── login/page.tsx
@@ -184,6 +252,7 @@ sdp-platform/
 │   │       ├── layout.tsx             # DashboardSidebar + DashboardHeader
 │   │       ├── admin/, assessor/, facilitator/, moderator/
 │   ├── auth.ts                        # NextAuth v5 configuration
+│   ├── middleware.ts                  # Subdomain extraction + RBAC
 │   ├── components/
 │   │   ├── common/                    # Shared business components
 │   │   ├── layout/                    # Shell components
@@ -199,6 +268,7 @@ sdp-platform/
 │   ├── data/                          # Static/seed data modules
 │   ├── lib/
 │   │   ├── prisma.ts                  # Prisma client singleton
+│   │   ├── tenant.ts                  # Tenant resolution utilities
 │   │   └── utils.ts                   # General utilities
 │   └── types/                         # Global TypeScript declarations
 ├── types/                             # Additional type definitions
@@ -220,7 +290,9 @@ sdp-platform/
 
 **Route Groups** — The `(public)`, `(auth)`, and `(dashboard)` folders are Next.js route groups. The parentheses keep them out of the URL path while letting each group share its own layout, loading states, and middleware.
 
-**RBAC Middleware** — `src/auth.ts` and Next.js Middleware (when implemented) protect dashboard routes, inspecting the session role claim and redirecting unauthorized access back to login.
+**Multi-Tenant Routing** — The root `page.tsx` in `(public)` acts as a router: if `isRootDomain()` returns true, it renders the SDP Hub marketing page; otherwise it renders the tenant-branded homepage. Subdomain extraction happens in middleware, setting the `x-tenant-slug` header for downstream server components.
+
+**RBAC Middleware** — `src/middleware.ts` handles both tenant resolution (subdomain extraction) and role-based access control, inspecting session roles and protecting dashboard routes.
 
 **Prisma + Neon** — The schema in `prisma/schema.prisma` targets PostgreSQL. Raw SQL equivalents live in `migrations/` for direct Neon / Supabase deployment without the Prisma migration engine.
 
@@ -228,8 +300,9 @@ sdp-platform/
 
 ## Documentation
 
-- **[AGENTS.md](./AGENTS.md)** — Canonical agent context & repository guide
+- **[AGENTS.md](./AGENTS.md)** — Canonical agent context with multi-tenant architecture details
 - **[CLAUDE.md](./CLAUDE.md)** — Condensed top-10 rules for quick reference
+- **[docs/SUBDOMAIN_LOCALHOST_SETUP.md](./docs/SUBDOMAIN_LOCALHOST_SETUP.md)** — Local subdomain testing guide
 - **[docs/NDZALAMA_SYSTEM_BLUEPRINT_AND_SCHEMA.md](./docs/NDZALAMA_SYSTEM_BLUEPRINT_AND_SCHEMA.md)** — Original system blueprint (reference for NLRD/SETA requirements)
 - **[docs/ADMIN_CURRICULUM_BUILDER_IMPLEMENTATION.md](./docs/ADMIN_CURRICULUM_BUILDER_IMPLEMENTATION.md)** — Programme/curriculum builder spec
 - **[docs/IMPLEMENTATION_GUIDE.md](./docs/IMPLEMENTATION_GUIDE.md)** — UI redesign & LMIS functional enhancements
@@ -237,16 +310,17 @@ sdp-platform/
 
 ---
 
-## First Deployment: Ndzalama Training
+## First Tenant: Ndzalama Training
 
-**Ndzalama Training** is the first dedicated deployment and reference implementation of SDP Hub.
+**Ndzalama Training** is the first tenant and reference implementation of SDP Hub.
 
-- **Deployment:** `deployments/ndzalama/`
-- **Domains:** `ndzalama.co.za` / `ndzalama.org.za`
+- **Tenant Slug:** `ndzalama`
+- **Production Domain:** `ndzalama.sdphub.co.za` (future: custom domain `ndzalama.co.za`)
+- **Dev Domain:** `ndzalama.localhost:3000`
 - **Accreditation:** ETDP SETA (`ETDP0204`), SAQA ODETDP (`50334`), QCTO
-- **Mode:** Dedicated (single-tenant Vercel project)
+- **Status:** Template homepage implemented, full branding/data migration pending
 
-Ndzalama config files in `deployments/ndzalama/` must remain stable and backward-compatible. Any platform-level change affecting Ndzalama requires explicit migration path or review/approval.
+Ndzalama serves as the reference tenant for all platform features. Any breaking platform changes require explicit Ndzalama migration path.
 
 ---
 
