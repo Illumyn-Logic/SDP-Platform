@@ -1,33 +1,25 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import Image from 'next/image';
-import { courses, courseCategories } from '@/data/courses';
-import { testimonials } from '@/data/testimonials';
-import { Container } from '@/components/ui/container';
-import { SectionTitle } from '@/components/ui/section-title';
-import { CourseCard } from '@/components/common/course-card';
-import { TestimonialCard } from '@/components/common/testimonial-card';
-import { AwardLogoStrip } from '@/components/common/award-logo-strip';
-import {
-  FaArrowRight,
-  FaCertificate,
-  FaCheckCircle,
-  FaFirstAid,
-  FaLaptop,
-  FaGraduationCap,
-  FaChalkboardTeacher,
-} from 'react-icons/fa';
+import { isRootDomain } from '@/lib/tenant';
+import SDPHubMarketingPage from './page-sdphub';
+import TenantHomePage from './page-tenant';
 
 export const metadata: Metadata = {
   title: 'Home',
   description:
-    'Ndzalama Training — SAQA-accredited training programmes in facilitation, assessment, moderation, and more.',
+    'SDP Hub — The operating system for Skills Development Providers',
 };
 
-export default function HomePage() {
-  const featuredCourses = courses.slice(0, 3);
-
-  return (
+export default async function HomePage() {
+  const isRoot = await isRootDomain();
+  
+  if (isRoot) {
+    // Root domain: Show SDPHUB marketing site
+    return <SDPHubMarketingPage />;
+  }
+  
+  // Tenant subdomain: Show tenant-branded homepage
+  return <TenantHomePage />;
+}
     <>
       {/* Hero: Canopy & Growth Rings */}
       <section className="relative isolate overflow-hidden bg-linear-to-br from-[#102e14] via-[#163f1b] to-[#0c2210] text-white dark:from-[#061408] dark:via-[#091f0c] dark:to-[#040e05]">
