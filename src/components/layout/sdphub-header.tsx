@@ -68,10 +68,10 @@ export function SDPHubHeader({ compactHeader = false }: SDPHubHeaderProps) {
               Sign In
             </Link>
             <Link
-              href="/register"
+              href="/apply"
               className="inline-flex items-center gap-2 bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-primary-light"
             >
-              Get Started
+              Apply Now
             </Link>
           </div>
 
@@ -135,11 +135,11 @@ export function SDPHubHeader({ compactHeader = false }: SDPHubHeaderProps) {
                 Sign In
               </Link>
               <Link
-                href="/register"
+                href="/apply"
                 className="block w-full text-center bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Get Started
+                Apply Now
               </Link>
             </div>
           </nav>

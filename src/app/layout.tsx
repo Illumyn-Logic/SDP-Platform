@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Geist_Mono } from 'next/font/google';
 import './globals.css';
-import { AuthSessionProvider } from '@/context/session-provider';
+// import { AuthSessionProvider } from '@/context/session-provider'; // Disabled for UI demo
 import { ThemeProvider } from '@/context/theme-provider';
 import { TenantProvider } from '@/context/tenant-context';
 import { getTenant, isRootDomain } from '@/lib/tenant';
@@ -45,9 +45,8 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col bg-white dark:bg-[#0a0a0a] text-text-primary dark:text-white">
         <ThemeProvider>
           <TenantProvider tenant={tenant} isRootDomain={isRoot}>
-            <AuthSessionProvider>
-              {children}
-            </AuthSessionProvider>
+            {/* AuthSessionProvider disabled for UI/UX demo */}
+            {children}
           </TenantProvider>
         </ThemeProvider>
       </body>
