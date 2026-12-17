@@ -4,6 +4,8 @@ import { Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { AuthSessionProvider } from '@/context/session-provider';
 import { ThemeProvider } from '@/context/theme-provider';
+import { TenantProvider } from '@/context/tenant-context';
+import { getTenant, isRootDomain } from '@/lib/tenant';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -18,18 +20,22 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Ndzalama Training',
-    default: 'Ndzalama Training — SAQA & QCTO Accredited ETD Provider',
+    template: '%s | SDP Hub',
+    default: 'SDP Hub — The Operating System for Skills Development Providers',
   },
   description:
-    'Ndzalama Training offers SAQA-accredited programmes in facilitation, assessment, moderation, SDF, ECD and more. ETDP SETA Accredited: ETDP0204.',
+    'SDP Hub is the multi-tenant platform for South African Skills Development Providers, unifying LMIS, LMS, and public portal functionality.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Resolve tenant for context (server-side, no DB query in demo mode)
+  const tenant = await getTenant();
+  const isRoot = await isRootDomain();
+  
   return (
     <html
       lang="en"
@@ -38,9 +44,11 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-white dark:bg-[#0a0a0a] text-text-primary dark:text-white">
         <ThemeProvider>
-          <AuthSessionProvider>
-            {children}
-          </AuthSessionProvider>
+          <TenantProvider tenant={tenant} isRootDomain={isRoot}>
+            <AuthSessionProvider>
+              {children}
+            </AuthSessionProvider>
+          </TenantProvider>
         </ThemeProvider>
       </body>
     </html>
