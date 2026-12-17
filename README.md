@@ -11,7 +11,7 @@
 ## Multi-Tenant Architecture
 
 ### Tenant Resolution
-- **Subdomain extraction:** Middleware reads `Host` header and extracts tenant slug from `{slug}.sdphub.co.za`
+- **Subdomain extraction:** Proxy reads `Host` header and extracts tenant slug from `{slug}.sdphub.co.za`
 - **Dev/prod support:** Works with `ndzalama.localhost:3000` (dev) and `ndzalama.sdphub.co.za` (prod)
 - **Fallback:** `TENANT_SLUG` env var for local testing without subdomain setup
 - **Root domain detection:** `isRootDomain()` utility distinguishes platform marketing from tenant sites
@@ -69,7 +69,7 @@ Each tenant record includes:
 
 ## Role-Based Access Control
 
-All users enter through the same domain. Next.js Middleware inspects the session token and routes each role to its dedicated workspace.
+All users enter through the same domain. Next.js Proxy (Next.js 16 convention) inspects the session token and routes each role to its dedicated workspace.
 
 | Role | Dashboard Route | Primary Responsibilities |
 |------|----------------|--------------------------|
@@ -162,7 +162,7 @@ npx prisma generate        # Regenerate Prisma client
 ### ✅ Completed (Multi-Tenant Infrastructure)
 - Tenant model in Prisma schema with branding fields
 - TenantId foreign keys on User, Post, NewsletterSubscriber, ContactInquiry, Qualification, HostEmployer, Application, Cohort, Enrollment
-- Subdomain extraction middleware (`src/middleware.ts`)
+- Subdomain extraction proxy (`src/proxy.ts`)
 - Tenant resolution utilities (`src/lib/tenant.ts`)
 - Conditional homepage routing (`src/app/(public)/page.tsx`)
 - SDP Hub platform marketing page (`src/app/(public)/page-sdphub.tsx`)
@@ -264,7 +264,7 @@ sdp-platform/
 │   │       ├── layout.tsx             # DashboardSidebar + DashboardHeader
 │   │       ├── admin/, assessor/, facilitator/, moderator/
 │   ├── auth.ts                        # NextAuth v5 configuration
-│   ├── middleware.ts                  # Subdomain extraction + RBAC
+│   ├── proxy.ts                       # Next.js 16 proxy: subdomain extraction + RBAC
 │   ├── components/
 │   │   ├── common/                    # Shared business components
 │   │   ├── layout/                    # Shell components
@@ -300,11 +300,11 @@ sdp-platform/
 
 ## Key Concepts
 
-**Route Groups** — The `(public)`, `(auth)`, and `(dashboard)` folders are Next.js route groups. The parentheses keep them out of the URL path while letting each group share its own layout, loading states, and middleware.
+**Route Groups** — The `(public)`, `(auth)`, and `(dashboard)` folders are Next.js route groups. The parentheses keep them out of the URL path while letting each group share its own layout, loading states, and proxy rules.
 
-**Multi-Tenant Routing** — The root `page.tsx` in `(public)` acts as a router: if `isRootDomain()` returns true, it renders the SDP Hub marketing page; otherwise it renders the tenant-branded homepage. Subdomain extraction happens in middleware, setting the `x-tenant-slug` header for downstream server components.
+**Multi-Tenant Routing** — The root `page.tsx` in `(public)` acts as a router: if `isRootDomain()` returns true, it renders the SDP Hub marketing page; otherwise it renders the tenant-branded homepage. Subdomain extraction happens in the proxy, setting the `x-tenant-slug` header for downstream server components.
 
-**RBAC Middleware** — `src/middleware.ts` handles both tenant resolution (subdomain extraction) and role-based access control, inspecting session roles and protecting dashboard routes.
+**RBAC Proxy** — `src/proxy.ts` (Next.js 16 convention) handles both tenant resolution (subdomain extraction) and role-based access control, inspecting session roles and protecting dashboard routes.
 
 **Prisma + Neon** — The schema in `prisma/schema.prisma` targets PostgreSQL. Raw SQL equivalents live in `migrations/` for direct Neon / Supabase deployment without the Prisma migration engine.
 

@@ -34,7 +34,7 @@ SDP Hub is the multi-tenant operating system for South African Skills Developmen
 
 **Current Implementation:**
 - Single Next.js codebase with subdomain-based tenant resolution
-- Middleware extracts subdomain from hostname, sets `x-tenant-slug` header
+- Proxy (`src/proxy.ts`) extracts subdomain from hostname, sets `x-tenant-slug` header
 - `src/lib/tenant.ts` resolves tenant config from database or env variable
 - Conditional homepage routing: root domain shows SDPHUB marketing, subdomain shows tenant site
 - Cross-subdomain auth via root-domain cookies (`.sdphub.co.za` in prod, `localhost` in dev)
@@ -114,7 +114,7 @@ src/app/
 | **LEARNER** | `/learn/dashboard` | Course modules, PoE uploads, results, certificates |
 | **PROSPECTIVE_LEARNER** | Public | Browse, apply, verify credentials |
 
-**Middleware RBAC:** `src/middleware.ts` inspects session JWT `role` claim, enforces route access, redirects unauthorized to `/login`.
+**Proxy RBAC:** `src/proxy.ts` (Next.js 16 convention) inspects session JWT `role` claim, enforces route access, redirects unauthorized to `/login`.
 
 ---
 
@@ -142,7 +142,7 @@ sdp-platform/
 │   │   ├── learn/                     # LMS
 │   │   └── (dashboard)/               # Admin dashboards
 │   ├── auth.ts                        # NextAuth v5 config
-│   ├── middleware.ts                  # Subdomain extraction + RBAC
+│   ├── proxy.ts                       # Next.js 16 proxy: subdomain extraction + RBAC
 │   ├── components/
 │   │   ├── layout/                    # Headers, footers, sidebars
 │   │   ├── common/                    # Business components
@@ -214,7 +214,7 @@ Tenants may bring own domains (e.g., `lmis.ndzalama.co.za`):
 **Multi-Tenant Infrastructure (Completed 2026-12-17):**
 - ✅ **Tenant model** in schema with branding fields (`primaryColor`, `secondaryColor`, `logoUrl`, `tagline`, `name`, `slug`, `domain`, SETA numbers)
 - ✅ **TenantId references** on User, Qualification, Application, Enrollment, Cohort, HostEmployer, Post, NewsletterSubscriber, ContactInquiry
-- ✅ **Subdomain extraction** middleware (`src/middleware.ts`)
+- ✅ **Subdomain extraction** in proxy (`src/proxy.ts`)
 - ✅ **Tenant resolution** utility (`src/lib/tenant.ts`) with `getTenant()`, `getTenantSlug()`, `requireTenant()`, `isRootDomain()`
 - ✅ **Conditional homepage** routing (SDPHUB marketing vs tenant)
 - ✅ **SDPHUB marketing page** (`src/app/(public)/page-sdphub.tsx`)
